@@ -22,6 +22,20 @@ pipeline {
             }
         }
 
+        // Задание части 1: статический анализ
+        stage('Static Analysis') {
+            steps {
+                bat 'mvn -B -ntp clean checkstyle:check'
+            }
+            post {
+                // сохраняем отчёт сразу: следующий clean удалит target
+                always {
+                    archiveArtifacts artifacts: 'target/checkstyle-result.xml',
+                                     allowEmptyArchive: true
+                }
+            }
+        }
+
         stage('Build and Verify') {
             steps {
                 bat 'mvn -B -ntp clean verify'
