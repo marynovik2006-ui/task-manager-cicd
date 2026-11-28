@@ -7,6 +7,12 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '20'))
     }
 
+    // Задание части 2: выбор режима тестирования
+    parameters {
+        choice(name: 'TEST_MODE', choices: ['FULL', 'UNIT_ONLY'],
+               description: 'FULL: unit + integration; UNIT_ONLY: только unit')
+    }
+
     stages {
         stage('Checkout') {
             steps {
@@ -36,9 +42,18 @@ pipeline {
             }
         }
 
-        stage('Build and Verify') {
+        stage('Build and Test') {
             steps {
-                bat 'mvn -B -ntp clean verify'
+                script {
+                    // при самом первом запуске параметр может быть ещё не создан
+                    def mode = params.TEST_MODE ?: 'FULL'
+                    echo "Режим тестирования: ${mode}"
+                    if (mode == 'UNIT_ONLY') {
+                        bat 'mvn -B -ntp clean test'
+                    } else {
+                        bat 'mvn -B -ntp clean verify'
+                    }
+                }
             }
         }
 
@@ -58,7 +73,12 @@ pipeline {
                              allowEmptyArchive: true
         }
         success {
-            archiveArtifacts artifacts: 'target/task-manager-cicd-1.0.0.jar', fingerprint: true
+            script {
+                // в UNIT_ONLY фаза package не выполняется, поэтому JAR нет
+                if ((params.TEST_MODE ?: 'FULL') == 'FULL') {
+                    archiveArtifacts artifacts: 'target/task-manager-cicd-1.0.0.jar', fingerprint: true
+                }
+            }
         }
         failure {
             echo 'Pipeline завершился с ошибкой. Изучите Console Output и отчёты.'
